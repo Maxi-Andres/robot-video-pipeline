@@ -41,4 +41,14 @@ else
   echo "[setup] ffmpeg ready: $(./bin/ffmpeg -version 2>/dev/null | head -1)"
 fi
 
+# --- nvr_yolo's Python deps (numpy + OpenCV), in its own venv: HQ only, never the robot ---
+if [ -x ./nvr_yolo/.venv/bin/python ] && ./nvr_yolo/.venv/bin/python -c 'import cv2, numpy' 2>/dev/null; then
+  echo "[setup] nvr_yolo venv already present"
+else
+  echo "[setup] creating nvr_yolo/.venv..."
+  python3 -m venv ./nvr_yolo/.venv
+  ./nvr_yolo/.venv/bin/pip install --quiet -r ./nvr_yolo/requirements.txt
+  echo "[setup] nvr_yolo venv ready"
+fi
+
 echo "[setup] done. Next: ./build.sh, then ./start-all.sh"

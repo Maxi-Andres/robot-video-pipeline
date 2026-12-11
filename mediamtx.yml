@@ -74,3 +74,11 @@ paths:
   # bridge and the Splunk dashboard all read it by that name today. docs/DOS-ROBOTS.md.
   g1:
     source: udp+mpegts://127.0.0.1:9001
+
+  # The YOLO cameras: each robot's stream with the detector's boxes burnt into the frame they
+  # were computed on, published by nvr_yolo/ (on this machine) only while YOLO is on in Pilot.
+  # Frigate records them as go2_yolo / g1_yolo. Empty while YOLO is off — that is expected.
+  go2_yolo:
+    source: publisher
+  g1_yolo:
+    source: publisher

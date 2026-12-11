@@ -38,6 +38,14 @@ config only — `robot/video.g1.env.example` — and, on HQ, the G1's own bridge
 | mediamtx path / Frigate camera | `robot` / `go2` | `g1` / `g1` |
 | Go2-only | `src/go2_h264_stream.cpp` (`SOURCE=multicast`) | — |
 
+## YOLO cameras in the NVR (`nvr_yolo/`)
+
+While YOLO is on in Pilot, `nvr_yolo/` records each robot a second time **with the boxes burnt
+into the frame they were detected on**: Frigate cameras `go2_yolo` and `g1_yolo`, mediamtx paths
+of the same name. A summary goes to Splunk as `robot:detections`. Control socket `127.0.0.1:8097`,
+user unit `systemd/nvr-yolo.service`. Why it detects on its own instead of reusing Pilot's boxes,
+what it costs and how to run it: [`nvr_yolo/README.md`](nvr_yolo/README.md).
+
 ## 2. Cómo funciona (la cadena completa)
 
 ```
@@ -194,6 +202,7 @@ Para que ocupe **mucho menos disco**, cambiá `mode: all` por `mode: motion`, o 
 | `8554` | mediamtx — RTSP (lo que consume un NVR) |
 | `8888` | mediamtx — HLS (navegador) |
 | `8889` | mediamtx — WebRTC (navegador, baja latencia) |
+| `8097` | `nvr_yolo` — control (loopback only, token): Pilot says when YOLO is on |
 
 ---
 
@@ -209,6 +218,8 @@ robot-video-pipeline/
 ├── run.sh                    ← supervisor: mediamtx + captura + ffmpeg (auto-reinicio)
 ├── install-service.sh        ← instala el pipeline como servicio systemd (siempre prendido)
 ├── systemd/robot-video-pipeline.service ← definición del servicio
+├── nvr_yolo/                 ← YOLO cameras for the NVR (go2_yolo / g1_yolo) + Splunk summary
+├── systemd/nvr-yolo.service  ← its user unit
 ├── start-all.sh / stop-all.sh← prende / apaga TODO (servicio + NVR)
 ├── mediamtx  + mediamtx.yml  ← servidor de streaming + su config
 ├── mediamtx.stock.yml        ← config completa de referencia de mediamtx

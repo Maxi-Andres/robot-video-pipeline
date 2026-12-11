@@ -1,7 +1,9 @@
 # Frigate NVR config — records + monitors both robots' cameras, as published by mediamtx.
 #   go2    the Go2   robot -SRT-> srt-bridge :8891 -> mediamtx path `robot` -> here
 #   g1     the G1    robot -SRT-> srt-bridge-g1 :8893 -> mediamtx path `g1` -> here
-# Two cameras, two recording histories — the goal of docs/DOS-ROBOTS.md.
+#   go2_yolo / g1_yolo   the same two, with Pilot's YOLO boxes burnt in (nvr_yolo/), only while
+#                        YOLO is on
+# Two robots, two recording histories each — the goal of docs/DOS-ROBOTS.md.
 #
 # The CAMERA is named after the robot; the mediamtx PATH of the Go2 is still `robot`. The
 # camera was `robot` too until 2026-10-01: footage recorded before that stays on disk under
@@ -62,3 +64,41 @@ cameras:
         mode: all
     snapshots:
       enabled: true
+
+  # The YOLO cameras: the same robot streams with Pilot's YOLO boxes burnt into the frame they
+  # were computed on (nvr_yolo/, published to mediamtx as go2_yolo / g1_yolo). They exist ONLY
+  # while YOLO is on in Pilot, so "no frames received" in the log while it is off is expected,
+  # not a fault. Frigate's own detector stays off here: the boxes are already in the picture,
+  # and detecting on top of them would double the CPU for boxes nobody asked for.
+  go2_yolo:
+    ffmpeg:
+      inputs:
+        - path: rtsp://192.168.20.99:8554/go2_yolo
+          roles:
+            - record
+      input_args: preset-rtsp-generic
+    detect:
+      enabled: false
+      width: 1280       # nvr_yolo's OUT_WIDTH x OUT_HEIGHT
+      height: 720
+    record:
+      enabled: true
+      retain:
+        days: 3
+        mode: all
+  g1_yolo:
+    ffmpeg:
+      inputs:
+        - path: rtsp://192.168.20.99:8554/g1_yolo
+          roles:
+            - record
+      input_args: preset-rtsp-generic
+    detect:
+      enabled: false
+      width: 1280
+      height: 720
+    record:
+      enabled: true
+      retain:
+        days: 3
+        mode: all

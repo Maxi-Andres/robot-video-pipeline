@@ -1,0 +1,18 @@
+[Unit]
+Description=NVR YOLO cameras (robot stream + burnt-in boxes -> mediamtx <robot>_yolo -> Frigate; summary -> Splunk)
+# Idle until Pilot says YOLO is on, and it retries mediamtx and iacore by itself, so no hard
+# ordering deps are needed.
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Desktop/robot-ecosystem/robot-video-pipeline/nvr_yolo
+ExecStart=%h/Desktop/robot-ecosystem/robot-video-pipeline/nvr_yolo/run.sh
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=15
+# Below the live pipeline and Pilot: a recording may fall behind, the drive view may not.
+Nice=10
+
+[Install]
+WantedBy=default.target

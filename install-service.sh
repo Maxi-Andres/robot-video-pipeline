@@ -10,9 +10,14 @@ DEST="$HOME/.config/systemd/user"
 mkdir -p "$DEST"
 cp systemd/robot-video-pipeline.service "$DEST/robot-video-pipeline.service"
 
+cp systemd/nvr-yolo.service "$DEST/nvr-yolo.service"
+
 systemctl --user daemon-reload
 systemctl --user enable --now robot-video-pipeline.service
 echo "[install] robot-video-pipeline.service enabled and started."
+# Idle until Pilot turns YOLO on; needs ./setup.sh's nvr_yolo/.venv.
+systemctl --user enable --now nvr-yolo.service
+echo "[install] nvr-yolo.service enabled and started."
 echo
 
 # For the service to also start at BOOT without anyone logging in, user lingering
@@ -24,3 +29,4 @@ if [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]; t
 fi
 echo "Status:  systemctl --user status robot-video-pipeline.service"
 echo "Logs:    journalctl --user -u robot-video-pipeline.service -f"
+echo "         journalctl --user -u nvr-yolo.service -f"

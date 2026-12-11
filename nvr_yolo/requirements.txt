@@ -1,0 +1,3 @@
+# nvr_yolo runs on HQ, not on the robot: these come from PyPI into nvr_yolo/.venv (./setup.sh).
+numpy>=1.26
+opencv-python-headless>=4.9
