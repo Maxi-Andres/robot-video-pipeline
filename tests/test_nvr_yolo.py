@@ -269,3 +269,24 @@ def test_robots_spec_is_parsed_and_bad_entries_refused():
     for bad in ("", "go2", "go2:", "../x:robot"):
         with pytest.raises(ValueError):
             nvr_yolo.parse_robots(bad)
+
+
+class _Worker:
+    def __init__(self, publishing):
+        self.publishing = publishing
+
+    def status(self):
+        return {"publishing": self.publishing}
+
+
+def test_the_state_reply_says_which_yolo_cameras_carry_pictures():
+    """Catches: Pilot showing a YOLO camera that nobody publishes, from Frigate's stale rate."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), nvr_yolo.make_handler(
+        TOKEN, nvr_yolo.YoloState(), {"go2": _Worker(False), "g1": _Worker(True)}))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        status, body = call(server.server_address[1], "POST", "/state", b'{"enabled": true}')
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert status == 200 and body["publishing"] == ["g1"]

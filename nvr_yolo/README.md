@@ -51,6 +51,16 @@ That is expected.
 | Disk | a second recording, `BITRATE=1500k`, 3 days (Frigate `retain`) |
 | Splunk | ~0.5 KB per event; 0.7 events/s on a busy scene; cap 50 MB/day for both |
 
+## The Splunk boards' camera
+
+The dashboards show a robot's camera through Pilot's `/api/robot-mjpeg`. While YOLO is on,
+that endpoint streams the YOLO camera instead of the plain one, and switches back when YOLO
+goes off, without the page reloading. It shows the YOLO camera only when all three hold:
+YOLO is on in Pilot, this service says it is publishing that robot (the `publishing` list in
+its `/state` reply), and Frigate is receiving it. Frigate's rate alone is not enough: it kept
+reporting `g1_yolo` at 5.1 fps with nothing coming in (2026-12-11), and its live view would
+then be a frozen picture. The YOLO camera runs about a second behind the plain one.
+
 ## Splunk events
 
 `sourcetype=robot:detections`, in the robot's own index (`go2-robot-data`, `g1-robot-data`):
@@ -65,6 +75,10 @@ That is expected.
 An event is sent only when the per-class counts change, at most once per `SPLUNK_MIN_S`.
 When detection stops, one more event with `"active": false` closes the last report. `bbox` is
 `[x1, y1, x2, y2]`, normalised to 0..1.
+
+The HEC token in `~/.splunk_hec_token` must be allowed to write **both** indexes. On
+2026-12-11 it was not allowed `g1-robot-data`: Splunk answered `Incorrect index` (HTTP 400)
+and the G1's events were dropped, not spooled. The shipper does not retry a 400.
 
 ## Install
 

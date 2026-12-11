@@ -743,7 +743,11 @@ def make_handler(token: str, state: YoloState, workers: dict):
                 self._send(400, {"ok": False, "error": str(e)})
                 return
             state.update(st)
-            self._send(200, {"ok": True, "active": state.active() is not None})
+            # Which robots' YOLO cameras carry pictures right now: Pilot shows a YOLO camera
+            # only from this, because Frigate keeps reporting a camera's last rate for a while
+            # after its publisher stopped (measured: g1_yolo at 5.1 fps with nothing coming).
+            self._send(200, {"ok": True, "active": state.active() is not None,
+                             "publishing": sorted(r for r, w in workers.items() if w.status()["publishing"])})
 
     return Handler
 
