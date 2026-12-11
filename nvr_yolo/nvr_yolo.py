@@ -262,7 +262,10 @@ def draw_detections(frame: np.ndarray, objects) -> int:
     Same look as Pilot's overlay: class colour, label `type NN%` on a filled tab above."""
     h, w = frame.shape[:2]
     thick = max(2, w // 480)
-    scale = max(0.5, w / 1600)
+    # The label the size of Pilot's (draw.ts: a font of width/70 px). Hershey at scale 1 is
+    # ~1.4x that; at 0.8 the Splunk board's labels came out a third bigger than Pilot's
+    # (2026-12-11, "chair 87%" 107 px wide against 79 on the same 1280 px picture).
+    scale = max(0.4, w / 2130)
     drawn = 0
     for o in objects or ():
         if not isinstance(o, dict):
