@@ -1,0 +1,19 @@
+# G1 PC2 only: restarts Unitree's videohub_pc4 when the head camera hangs it. See
+# robot/camera-watchdog.sh for why. Root because videohub_pc4 runs as root.
+#   sudo cp robot/camera-watchdog.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now camera-watchdog
+#   journalctl -u camera-watchdog -f
+[Unit]
+Description=G1 head camera watchdog (restarts a hung videohub_pc4)
+After=multi-user.target
+
+[Service]
+User=root
+ExecStart=/home/unitree/robot-video-pipeline/robot/camera-watchdog.sh
+Restart=on-failure
+RestartSec=5
+CPUWeight=20
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target
