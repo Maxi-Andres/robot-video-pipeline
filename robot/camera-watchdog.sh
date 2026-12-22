@@ -13,12 +13,13 @@
 # This automates that kill. It is a workaround for a hardware fault (cable, connector or
 # port of the head camera), not a fix: it turns a permanent grey into a ~10 s gap.
 #
-# Two triggers:
+# Three triggers (plus /dev/video4 repair, see fix_color_node):
 #   1. The camera re-enumerates (its USB devnum changes): wait SETTLE s, kill videohub_pc4.
 #   2. Our reader starves: >= STARVED "no frames ... exiting for restart" lines from
 #      robot-video in the last WINDOW s, no frame-progress line, camera present, and
 #      videohub_pc4 older than WINDOW s. Covers a hang that started before this watchdog,
 #      or one that did not come with a USB drop.
+#   3. The colour node came back under another number: recreate /dev/video4, kill videohub.
 #
 # Runs as root (videohub_pc4 is root's). DRY_RUN=1 only logs what it would do.
 set -u
@@ -52,6 +53,45 @@ camera_id(){
 }
 
 videohub_pid(){ pgrep -f "$VIDEOHUB" | head -1; }
+
+# Make /dev/video4 the D435i's colour node again. Returns 0 only when it changed something.
+#
+# WHY: master_service starts videohub_pc4 on a hard-coded /dev/video4. When the camera
+# re-enumerates while the hung videohub still holds the old /dev/video4 open, the kernel
+# cannot reuse number 4 and hands the colour sensor the next free one (seen 2026-12-22 22:10:
+# colour came back as /dev/video5, /dev/video4 gone) — and then no amount of restarting
+# videohub helps. The colour sensor is index 0 of USB interface 1.3; depth is interface 1.0
+# and our depth reader finds it through sysfs, so only /dev/video4 is touched here.
+COLOR_LINK=/dev/video4
+fix_color_node(){
+  local d dev usb color="" want have=""
+  for d in /sys/class/video4linux/video*; do
+    [ "$(cat "$d/index" 2>/dev/null)" = 0 ] || continue
+    dev=$(readlink -f "$d/device"); usb=${dev%/*}
+    [ "${dev##*:}" = 1.3 ] || continue
+    [ "$(cat "$usb/idVendor" 2>/dev/null)" = "$VENDOR" ] || continue
+    [ "$(cat "$usb/idProduct" 2>/dev/null)" = "$PRODUCT" ] || continue
+    color=$d; break
+  done
+  [ -n "$color" ] || return 1
+  want=$(cat "$color/dev")                                   # "major:minor"
+  if [ -c "$COLOR_LINK" ]; then
+    have="$((0x$(stat -L -c %t "$COLOR_LINK"))):$((0x$(stat -L -c %T "$COLOR_LINK")))"
+  fi
+  [ "$have" = "$want" ] && return 1                          # already right
+  if [ -e /sys/class/video4linux/video4 ] && [ "$color" != /sys/class/video4linux/video4 ]; then
+    log "colour is ${color##*/} but video4 is another live node — not overwriting it"
+    return 1
+  fi
+  if [ "$DRY_RUN" = 1 ]; then
+    log "DRY_RUN: would point $COLOR_LINK at ${color##*/} ($want)"
+    return 0
+  fi
+  rm -f "$COLOR_LINK"
+  mknod -m 666 "$COLOR_LINK" c "${want%:*}" "${want#*:}"
+  log "colour came back as ${color##*/}: recreated $COLOR_LINK as $want"
+  return 0
+}
 
 restart_videohub(){  # $1 = reason
   local pid; pid=$(videohub_pid)
@@ -91,6 +131,7 @@ while sleep "$POLL"; do
     last_id=$id
     if [ -n "$id" ]; then
       sleep "$SETTLE"
+      fix_color_node
       restart_videohub "camera re-enumerated"
       last_kill=$(date +%s)
     fi
@@ -98,6 +139,11 @@ while sleep "$POLL"; do
   fi
   [ -n "$id" ] || continue
   now=$(date +%s)
+  if fix_color_node; then
+    restart_videohub "colour node moved"
+    last_kill=$now
+    continue
+  fi
   if [ $((now - last_kill)) -ge "$MIN_GAP" ] && starved; then
     restart_videohub "reader starved with the camera present"
     last_kill=$now
